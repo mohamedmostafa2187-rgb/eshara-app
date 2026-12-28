@@ -30,10 +30,12 @@ class AppStrings {
   String get discoveriesShortcut => isArabic ? 'سجل الاكتشافات' : 'Discoveries';
   String get voiceOn => isArabic ? 'الصوت مفعّل' : 'Voice On';
   String get voiceMuted => isArabic ? 'الصوت مكتوم' : 'Voice Muted';
-  String get demoModeBadge =>
-      isArabic ? 'وضع التجربة (بدون مفتاح AI)' : 'Demo Mode (No AI Key)';
+  String get demoModeBadge => isArabic
+      ? 'رؤية محلية على الجهاز (أضف مفتاح Gemini لوصف أعمق)'
+      : 'On-Device Vision (Add Gemini Key for deeper AI)';
   String get liveAiBadge =>
       isArabic ? 'متصل بالذكاء الاصطناعي' : 'AI Connected';
+  String get analyzeNow => isArabic ? 'تحليل الآن' : 'Scan Now';
 
   // Live Vision
   String get liveVisionTitle => isArabic ? 'الرؤية المباشرة' : 'Live Vision';

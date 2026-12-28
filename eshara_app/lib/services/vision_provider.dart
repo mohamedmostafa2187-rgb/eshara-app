@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../models/app_settings.dart';
 import '../models/vision_models.dart';
+import 'on_device_vision_provider.dart';
 
 abstract class VisionProvider {
   Future<VisionAnalysisResult> analyzeLiveScene({
@@ -41,7 +42,7 @@ class VisionProviderFactory {
     if (settings.geminiApiKey.trim().isNotEmpty) {
       return GeminiDirectVisionProvider(apiKey: settings.geminiApiKey.trim());
     }
-    return DemoVisionProvider();
+    return OnDeviceVisionProvider();
   }
 }
 
@@ -210,8 +211,19 @@ class GeminiDirectVisionProvider implements VisionProvider {
   }) : _client = client ?? http.Client();
 
   Uri get _uri => Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey',
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey',
       );
+
+  String _stripJsonFences(String raw) {
+    var s = raw.trim();
+    if (s.startsWith('```')) {
+      s = s.replaceFirst(RegExp(r'^```[a-zA-Z]*\n?'), '');
+      if (s.endsWith('```')) {
+        s = s.substring(0, s.length - 3);
+      }
+    }
+    return s.trim();
+  }
 
   Future<String> _callGemini({
     required String prompt,
@@ -246,7 +258,13 @@ class GeminiDirectVisionProvider implements VisionProvider {
         .timeout(const Duration(seconds: 20));
 
     if (resp.statusCode != 200) {
-      throw Exception('Gemini API error (${resp.statusCode})');
+      String detail = 'HTTP ${resp.statusCode}';
+      try {
+        final err = jsonDecode(resp.body) as Map<String, dynamic>;
+        final msg = (err['error'] as Map<String, dynamic>?)?['message'];
+        if (msg != null) detail = '$detail: $msg';
+      } catch (_) {}
+      throw Exception('Gemini API ($detail)');
     }
 
     final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
@@ -256,7 +274,7 @@ class GeminiDirectVisionProvider implements VisionProvider {
     }
     final content = candidates.first['content'] as Map<String, dynamic>;
     final respParts = content['parts'] as List<dynamic>;
-    return (respParts.first['text'] as String?) ?? '{}';
+    return _stripJsonFences((respParts.first['text'] as String?) ?? '{}');
   }
 
   @override

@@ -42,6 +42,7 @@ class _LiveVisionScreenState extends State<LiveVisionScreen>
 
   LiveVisionStatus _status = LiveVisionStatus.starting;
   String _lastCaption = '';
+  String? _lastError;
   bool _lastIsMock = false;
   Uint8List? _lastFrameBytes;
   final List<ConversationMessage> _sessionMessages = [];
@@ -183,6 +184,7 @@ class _LiveVisionScreenState extends State<LiveVisionScreen>
           (!result.isSignificantChange || _engine.isDescriptionRepetitive(spoken));
 
       setState(() {
+        _lastError = null;
         _lastIsMock = result.isMock;
         if (!isRepetitive && spoken.isNotEmpty) {
           _lastCaption = spoken;
@@ -199,9 +201,12 @@ class _LiveVisionScreenState extends State<LiveVisionScreen>
         _engine.recordSpoken(spoken);
         await widget.speechService.enqueueSpeak(spoken);
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted && !_isPaused) {
-        setState(() => _status = LiveVisionStatus.offline);
+        setState(() {
+          _lastError = e.toString().replaceFirst('Exception: ', '');
+          _status = LiveVisionStatus.offline;
+        });
       }
     } finally {
       _isAnalyzingFrame = false;
@@ -385,7 +390,20 @@ class _LiveVisionScreenState extends State<LiveVisionScreen>
                   ),
                 ),
                 const Spacer(),
-                if (_cameras.length > 1)
+                IconButton.filledTonal(
+                  onPressed: _isPaused
+                      ? null
+                      : () => _captureAndAnalyze(force: true),
+                  style: IconButton.styleFrom(
+                    backgroundColor:
+                        EsharaColors.deepNavy.withValues(alpha: 0.78),
+                  ),
+                  icon: const Icon(Icons.center_focus_strong,
+                      color: EsharaColors.skyBlue),
+                  tooltip: s.analyzeNow,
+                ),
+                if (_cameras.length > 1) ...[
+                  const SizedBox(width: 6),
                   IconButton.filledTonal(
                     onPressed: _switchCamera,
                     style: IconButton.styleFrom(
@@ -396,6 +414,7 @@ class _LiveVisionScreenState extends State<LiveVisionScreen>
                         color: EsharaColors.coolWhite),
                     tooltip: s.switchCamera,
                   ),
+                ],
               ],
             ),
           ),
@@ -419,7 +438,19 @@ class _LiveVisionScreenState extends State<LiveVisionScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (_lastIsMock)
+                      if (_lastError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            _lastError!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: EsharaColors.dangerRed,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        )
+                      else if (_lastIsMock)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
                           child: Text(
